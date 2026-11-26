@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ASHOK KUMAR YADAW - LIVE TV GLOBE</title>
+<style>
+  :root {
+    --bg-primary: #060b19;
+    --bg-panel: rgba(12, 20, 40, 0.88);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --border-color: rgba(148, 163, 184, 0.2);
+    --accent: #38bdf8;
+    --india-saffron: #ff9933;
+    --india-green: #138808;
+    --card-bg: rgba(30, 41, 59, 0.7);
+  }
+  body.day-theme {
+    --bg-primary: #e0f2fe;
+    --bg-panel: rgba(255, 255, 255, 0.9);
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --border-color: rgba(15, 23, 42, 0.15);
+    --accent: #0284c7;
+    --card-bg: rgba(241, 245, 249, 0.85);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body {
+    background: var(--bg-primary);
+    color: var(--text-main);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    transition: background 0.3s, color 0.3s;
+    user-select: none;
+  }
+  #globeCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+  #globeCanvas:active { cursor: grabbing; }
+
+  /* Top Control Bar */
+  .top-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-panel);
+    backdrop-filter: blur(12px);
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    z-index: 20;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .badge-manual {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.16);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+  }
+  .controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  input[type="text"], input[type="url"], select {
+    background: var(--card-bg);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+  }
+  input[type="url"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+  button {
+    background: var(--card-bg);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+  button.india-btn.active {
+    background: linear-gradient(90deg, #ff9933, #ffffff, #138808);
+    color: #0f172a;
+    border-color: #ff9933;
+  }
+  button.primary-btn {
+    background: #22c55e;
+    color: #052e16;
+    border-color: #22c55e;
+  }
+  button.primary-btn:hover { opacity: 0.92; }
+
+  /* Live Status Dashboard */
+  .stats-dashboard {
+    position: absolute;
+    top: 74px;
+    right: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--bg-panel);
+    backdrop-filter: blur(12px);
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    z-index: 18;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 6px 12px;
+    min-width: 92px;
+    text-align: center;
+  }
+  .stat-value {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .live-pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+
+  /* Side Channel Drawer */
+  .side-panel {
+    position: absolute;
+    top: 74px;
+    left: 12px;
+    bottom: 12px;
+    width: 315px;
+    max-width: calc(100vw - 24px);
+    background: var(--bg-panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    z-index: 15;
+    transition: transform 0.3s ease;
+  }
+  .side-panel.collapsed { transform: translateX(-335px); }
+  .panel-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* M3U Direct URL Paste Box */
+  .m3u-url-box {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-color);
+    background: rgba(56, 189, 248, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .m3u-url-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .m3u-url-row {
+    display: flex;
+    gap: 6px;
+  }
+  .m3u-url-row input {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .m3u-url-status {
+    font-size: 11px;
+    color: var(--text-muted);
+    min-height: 14px;
+  }
+
+  .channel-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .channel-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .channel-item:hover, .channel-item.playing {
+    border-color: #22c55e;
+  }
+  .ch-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .fav-btn {
+    background: transparent;
+    border: none;
+    font-size: 16px;
+    padding: 2px 6px;
+  }
+
+  /* Radio.Garden Center Reticle & Tuned Station Pill */
+  .center-reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(34, 197, 94, 0.65);
+    pointer-events: none;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .center-reticle::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 12px #22c55e;
+  }
+  .tuned-pill {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 22;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    max-width: calc(100vw - 24px);
+  }
+  .tuned-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 125px;
+  }
+  .tuned-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #22c55e;
+    font-weight: 800;
+  }
+  .tuned-name {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 210px;
+  }
+
+  /* Floating PiP Video / Stream Player */
+  .pip-player {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    background: var(--bg-panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+    z-index: 25;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    display: none;
+  }
+  .pip-player.visible { display: block; }
+  .pip-header {
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    margin-right: 6px;
+  }
+  video {
+    width: 100%;
+    height: 202px;
+    background: #000;
+    display: block;
+  }
+  .pip-footer {
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  /* Hover Tooltip */
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    border: 1px solid rgba(34, 197, 94, 0.5);
+    z-index: 30;
+    display: none;
+    white-space: nowrap;
+  }
+
+  /* Bottom Zoom & Reset Controls */
+  .globe-controls {
+    position: absolute;
+    bottom: 16px;
+    left: 340px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 18;
+    transition: left 0.3s ease;
+  }
+  .side-panel.collapsed ~ .globe-controls { left: 16px; }
+
+  @media (max-width: 900px) {
+    .stats-dashboard {
+      top: auto;
+      bottom: 116px;
+      right: 12px;
+      padding: 6px 8px;
+      gap: 5px;
+    }
+    .stat-card {
+      min-width: 72px;
+      padding: 4px 8px;
+    }
+    .stat-value { font-size: 13px; }
+  }
+
+  @media (max-width: 768px) {
+    .side-panel { width: 275px; top: 115px; }
+    .globe-controls { left: 16px; bottom: 16px; }
+    .pip-player { width: 300px; }
+    .tuned-pill { bottom: 64px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="globeCanvas"></canvas>
+
+<div class="top-bar">
+  <div class="brand">
+    <span>🌍 ASHOK KUMAR YADAW - LIVE TV GLOBE</span>
+    <span class="badge-manual">● Live Stations</span>
+  </div>
+  <div class="controls-group">
+    <input type="text" id="searchInput" placeholder="चैनल या देश खोजें..." />
+    <select id="countrySelect">
+      <option value="ALL">सभी देश (All Countries)</option>
+    </select>
+    <button class="cat-btn active" data-cat="ALL">सभी</button>
+    <button class="cat-btn india-btn" data-cat="INDIA">🇮🇳 भारत</button>
+    <button class="cat-btn" data-cat="News">न्यूज़</button>
+    <button class="cat-btn" data-cat="Sports">स्पोर्ट्स</button>
+    <button class="cat-btn" data-cat="Music">म्यूज़िक</button>
+    <button class="cat-btn" data-cat="Movies">मूवीज़</button>
+    <button class="cat-btn" data-cat="FAV">⭐ पसंदीदा</button>
+    <button id="themeToggle">☀️ Day / Night</button>
+    <label style="cursor:pointer;">
+      <input type="file" id="m3uUpload" accept=".m3u,.m3u8" style="display:none;" />
+      <span style="display:inline-block;padding:6px 10px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);font-size:12px;font-weight:600;">📂 फाइल अपलोड</span>
+    </label>
+  </div>
+</div>
+
+<!-- Live Countries & Channels Status Dashboard -->
+<div class="stats-dashboard" id="statsDashboard">
+  <div class="stat-card">
+    <div class="stat-value" id="statCountries">0</div>
+    <div class="stat-label">🌍 कुल देश</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value"><span class="live-pulse"></span><span id="statTotalChannels">0</span></div>
+    <div class="stat-label">📡 लाइव चैनल</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="statVisibleDots" style="color:#38bdf8;">0</div>
+    <div class="stat-label">👁️ ग्लोब पर सक्रिय</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="statStreamStatus" style="color:#94a3b8;font-size:13px;">स्टैंडबाय</div>
+    <div class="stat-label">📺 स्ट्रीम स्टेटस</div>
+  </div>
+</div>
+
+<div class="side-panel" id="sidePanel">
+  <div class="panel-header">
+    <span id="channelCount">चैनल लिस्ट (0)</span>
+    <button id="togglePanelBtn">◀ छिपाएं</button>
+  </div>
+
+  <!-- Direct Live M3U / M3U8 URL Paste Box -->
+  <div class="m3u-url-box">
+    <div class="m3u-url-label">
+      <span>🔗 लाइव M3U / M3U8 URL पेस्ट करें</span>
+      <div style="display:flex;gap:4px;">
+        <button id="syncIptvOrgBtn" style="padding:2px 6px;font-size:10px;" title="iptv-org मुख्य प्लेलिस्ट सिंक करें">🌐 iptv-org</button>
+        <button id="resetDefaultBtn" style="padding:2px 6px;font-size:10px;display:none;" title="डिफ़ॉल्ट चैनल वापस लाएं">↺ डिफ़ॉल्ट</button>
+      </div>
+    </div>
+    <div class="m3u-url-row">
+      <input type="url" id="m3uUrlInput" value="https://iptv-org.github.io/iptv/index.m3u" placeholder="https://.../playlist.m3u या .m3u8 लिंक पेस्ट करें" />
+      <button id="loadUrlBtn" class="primary-btn">लोड करें</button>
+    </div>
+    <div class="m3u-url-status" id="m3uUrlStatus">iptv-org ग्लोबल प्लेलिस्ट लोड की जा रही है...</div>
+  </div>
+
+  <div class="channel-list" id="channelList"></div>
+</div>
+
+<div class="center-reticle" title="Globe Tuner Reticle"></div>
+
+<div class="tuned-pill" id="tunedPill">
+  <div><span class="live-pulse"></span></div>
+  <div class="tuned-info">
+    <span class="tuned-label" id="tunedModeLabel">LIVE TUNER</span>
+    <span class="tuned-name" id="tunedStationName">ग्लोब घुमाएं या रैंडम स्टेशन चुनें</span>
+  </div>
+  <button id="randomStationBtn" class="primary-btn" title="किसी भी देश का रैंडम स्टेशन चलाएं">🎲 रैंडम</button>
+  <button id="nearestStationBtn" title="केंद्र के सबसे पास का चैनल चलाएं">🎯 पास का</button>
+</div>
+
+<div class="globe-controls">
+  <button id="showPanelBtn" style="display:none;">▶ लिस्ट दिखाएं</button>
+  <button id="resetIndiaBtn">🇮🇳 भारत पर जाएं (Reset View)</button>
+  <button id="zoomInBtn">➕ ज़ूम इन</button>
+  <button id="zoomOutBtn">➖ ज़ूम आउट</button>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<div class="pip-player" id="pipPlayer">
+  <div class="pip-header">
+    <div><span class="status-dot" id="statusDot"></span><span id="playerTitle">चैनल लोड हो रहा है...</span></div>
+    <button id="closePlayerBtn">✖</button>
+  </div>
+  <video id="videoEl" controls autoplay playsinline></video>
+  <div class="pip-footer">
+    <span id="playerCountry" style="color:var(--text-muted);">Live Stream</span>
+    <div style="display:flex;gap:6px;">
+      <button id="nativePipBtn">📺 PiP</button>
+      <button id="copyUrlBtn">📋 M3U8 कॉपी</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CHANNELS = [{"id": "dd-news", "name": "DD News", "country": "India", "code": "IN", "cat": "News", "lat": 28.6139, "lon": 77.209, "url": "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/0811cd8c37ca4c409d5385a6cd2fa18b/index.m3u8"}, {"id": "dd-india", "name": "DD India", "country": "India", "code": "IN", "cat": "News", "lat": 28.5355, "lon": 77.391, "url": "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/ceda14583477426aa162a65392d8ea07/index.m3u8"}, {"id": "dd-national", "name": "DD National", "country": "India", "code": "IN", "cat": "General", "lat": 28.7041, "lon": 77.1025, "url": "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/40492a64c1db4a1385ba1a397d357d3a/index.m3u8"}, {"id": "dd-sports", "name": "DD Sports", "country": "India", "code": "IN", "cat": "Sports", "lat": 28.4595, "lon": 77.0266, "url": "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/b17adfe543354fdd8d189b110617cddd/index.m3u8"}, {"id": "aaj-tak", "name": "Aaj Tak HD", "country": "India", "code": "IN", "cat": "News", "lat": 28.57, "lon": 77.32, "url": "https://feeds.intoday.in/aajtak/api/aajtakhd/master.m3u8"}, {"id": "abp-news", "name": "ABP News", "country": "India", "code": "IN", "cat": "News", "lat": 19.076, "lon": 72.8777, "url": "https://abplivetv.akamaized.net/hls/live/2043010/hindi/master.m3u8"}, {"id": "ndtv-india", "name": "NDTV India", "country": "India", "code": "IN", "cat": "News", "lat": 28.5494, "lon": 77.2001, "url": "https://ndtvindiaelemarchana.akamaized.net/hls/live/2003679/ndtvindia/master.m3u8"}, {"id": "9xm", "name": "9XM Music", "country": "India", "code": "IN", "cat": "Music", "lat": 19.1136, "lon": 72.8697, "url": "https://d2q8p4pe5spbak.cloudfront.net/bpk-tv/9XM/9XM.isml/index.m3u8"}, {"id": "b4u-music", "name": "B4U Music", "country": "India", "code": "IN", "cat": "Music", "lat": 19.1364, "lon": 72.8296, "url": "https://cdnb4u.wiseplayout.com/B4U_Music/master.m3u8"}, {"id": "b4u-movies", "name": "B4U Movies", "country": "India", "code": "IN", "cat": "Movies", "lat": 18.922, "lon": 72.8347, "url": "https://cdnb4u.wiseplayout.com/B4U_Movies/master.m3u8"}, {"id": "abp-ananda", "name": "ABP Ananda", "country": "India", "code": "IN", "cat": "News", "lat": 22.5726, "lon": 88.3639, "url": "https://abplivetv.akamaized.net/hls/live/2043012/ananda/master.m3u8"}, {"id": "sun-tv", "name": "Polimer News", "country": "India", "code": "IN", "cat": "News", "lat": 13.0827, "lon": 80.2707, "url": "https://segment.yuppcdn.net/110322/polimernews/playlist.m3u8"}, {"id": "tv9-telugu", "name": "TV9 Telugu", "country": "India", "code": "IN", "cat": "News", "lat": 17.385, "lon": 78.4867, "url": "https://dyj6gt4964deb.cloudfront.net/live/disk1/TV9Telugu/HLS-FTA/TV9Telugu.m3u8"}, {"id": "public-tv", "name": "Public TV Kannada", "country": "India", "code": "IN", "cat": "News", "lat": 12.9716, "lon": 77.5946, "url": "https://live.publictv.in/publictv/index.m3u8"}, {"id": "ibc24", "name": "IBC24 Chhattisgarh", "country": "India", "code": "IN", "cat": "News", "lat": 21.2514, "lon": 81.6296, "url": "https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/0bfbd0b9de7f4407949202296560c0fe/index.m3u8"}, {"id": "abc-news-us", "name": "ABC News Live", "country": "United States", "code": "US", "cat": "News", "lat": 40.7128, "lon": -74.006, "url": "https://content.uplynk.com/channel/3324f2467c414329b3b0cc5cd987b6be.m3u8"}, {"id": "cbs-news-us", "name": "CBS News 24/7", "country": "United States", "code": "US", "cat": "News", "lat": 38.9072, "lon": -77.0369, "url": "https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8"}, {"id": "nbc-news-us", "name": "NBC News NOW", "country": "United States", "code": "US", "cat": "News", "lat": 34.0522, "lon": -118.2437, "url": "https://dai2.xumo.com/amagi_hls_data_xumo1212A-redboxnbcnews/CDN/master.m3u8"}, {"id": "bloomberg-us", "name": "Bloomberg TV", "country": "United States", "code": "US", "cat": "News", "lat": 41.8781, "lon": -87.6298, "url": "https://bloomberg.com/media-manifest/streams/phoenix-us.m3u8"}, {"id": "nasa-tv", "name": "NASA Public TV", "country": "United States", "code": "US", "cat": "General", "lat": 29.7604, "lon": -95.3698, "url": "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8"}, {"id": "redbull-tv", "name": "Red Bull TV", "country": "Austria", "code": "AT", "cat": "Sports", "lat": 47.8095, "lon": 13.055, "url": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8"}, {"id": "bbc-news-uk", "name": "BBC News", "country": "United Kingdom", "code": "GB", "cat": "News", "lat": 51.5074, "lon": -0.1278, "url": "https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8"}, {"id": "sky-news-uk", "name": "Sky News UK", "country": "United Kingdom", "code": "GB", "cat": "News", "lat": 51.4826, "lon": -0.326, "url": "https://skynewsau-live.akamaized.net/hls/live/2002689/skynewsau-extra1/master.m3u8"}, {"id": "france24-en", "name": "France 24 English", "country": "France", "code": "FR", "cat": "News", "lat": 48.8566, "lon": 2.3522, "url": "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"}, {"id": "euronews-en", "name": "Euronews", "country": "France", "code": "FR", "cat": "News", "lat": 45.764, "lon": 4.8357, "url": "https://rakuten-euronews-1-gb.samsung.wurl.tv/playlist.m3u8"}, {"id": "dw-english", "name": "DW English", "country": "Germany", "code": "DE", "cat": "News", "lat": 52.52, "lon": 13.405, "url": "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"}, {"id": "deluxe-music", "name": "Deluxe Music", "country": "Germany", "code": "DE", "cat": "Music", "lat": 48.1351, "lon": 11.582, "url": "https://sdn-global-live-streaming-packager-cache.3qsdn.com/13456/13456_264_live.m3u8"}, {"id": "rai-news", "name": "Rai News 24", "country": "Italy", "code": "IT", "cat": "News", "lat": 41.9028, "lon": 12.4964, "url": "https://rainews1-live.akamaized.net/hls/live/598326/rainews1/rainews1/playlist.m3u8"}, {"id": "rtve-24h", "name": "RTVE 24 Horas", "country": "Spain", "code": "ES", "cat": "News", "lat": 40.4168, "lon": -3.7038, "url": "https://rtvelivestream.akamaized.net/rtvesec/24h/24h_main_dvr.m3u8"}, {"id": "aljazeera-en", "name": "Al Jazeera English", "country": "Qatar", "code": "QA", "cat": "News", "lat": 25.2854, "lon": 51.531, "url": "https://live-hls-web-aje.getaj.net/AJE/index.m3u8"}, {"id": "alarabiya-en", "name": "Al Arabiya", "country": "UAE", "code": "AE", "cat": "News", "lat": 25.2048, "lon": 55.2708, "url": "https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8"}, {"id": "trt-world", "name": "TRT World", "country": "Turkey", "code": "TR", "cat": "News", "lat": 41.0082, "lon": 28.9784, "url": "https://tv-trtworld.medya.trt.com.tr/master.m3u8"}, {"id": "nhk-world", "name": "NHK World-Japan", "country": "Japan", "code": "JP", "cat": "News", "lat": 35.6762, "lon": 139.6503, "url": "https://nhkwlive-ojp.akamaized.net/hls/live/2003459/nhkwlive-ojp-en/index.m3u8"}, {"id": "arirang-tv", "name": "Arirang TV", "country": "South Korea", "code": "KR", "cat": "General", "lat": 37.5665, "lon": 126.978, "url": "https://amdlive-ch01-ctnd-com.akamaized.net/arirang_1ch/smil:arirang_1ch.smil/playlist.m3u8"}, {"id": "cgtn-en", "name": "CGTN News", "country": "China", "code": "CN", "cat": "News", "lat": 39.9042, "lon": 116.4074, "url": "https://news.cgtn.com/resource/live/english/cgtn-news.m3u8"}, {"id": "cna-sg", "name": "CNA Singapore", "country": "Singapore", "code": "SG", "cat": "News", "lat": 1.3521, "lon": 103.8198, "url": "https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8"}, {"id": "abc-au", "name": "ABC News Australia", "country": "Australia", "code": "AU", "cat": "News", "lat": -33.8688, "lon": 151.2093, "url": "https://abc-iview-mediapackagestreams-2.akamaized.net/out/v1/6e1cc6d25ec0480ea099a5399d73bc4b/index.m3u8"}, {"id": "cbc-news-ca", "name": "CBC News Network", "country": "Canada", "code": "CA", "cat": "News", "lat": 43.6532, "lon": -79.3832, "url": "https://cbcnewshd-f.akamaihd.net/i/cbcnews_1@8981/index_2500_av-p.m3u8"}, {"id": "cnn-brasil", "name": "CNN Brasil", "country": "Brazil", "code": "BR", "cat": "News", "lat": -23.5505, "lon": -46.6333, "url": "https://streaming.cnnbrasil.com.br/cnnbrasil/cnnbrasil.m3u8"}, {"id": "africanews", "name": "Africanews", "country": "Congo", "code": "CG", "cat": "News", "lat": -4.2634, "lon": 15.2429, "url": "https://cdn-euronews.akamaized.net/live/eds/africanews-en/25049/index.m3u8"}, {"id": "sabc-news", "name": "SABC News", "country": "South Africa", "code": "ZA", "cat": "News", "lat": -26.2041, "lon": 28.0473, "url": "https://sabconetanw.cdn.mangomolo.com/news/smil:news.stream.smil/playlist.m3u8"}, {"id": "fifa-plus", "name": "FIFA+ Sports", "country": "Switzerland", "code": "CH", "cat": "Sports", "lat": 47.3769, "lon": 8.5417, "url": "https://a62dad94.wurl.com/master/f36d25e7e52f1ba8d7e56eb859c636563214f541/UmFrdXRlblRWLWV1X0ZJRkFQbHVzRW5nbGlzaF9ITFM/playlist.m3u8"}, {"id": "trace-urban", "name": "Trace Urban Music", "country": "France", "code": "FR", "cat": "Music", "lat": 48.8924, "lon": 2.236, "url": "https://lightning-traceurban-samsungau.amagi.tv/playlist.m3u8"}, {"id": "classic-movies", "name": "Classic Cinema TV", "country": "United States", "code": "US", "cat": "Movies", "lat": 37.7749, "lon": -122.4194, "url": "https://d1j2u714xk898n.cloudfront.net/scheduler/scheduleMaster/145.m3u8"}];
+
+const IPTVRG_MAIN_URL = "https://iptv-org.github.io/iptv/index.m3u";
+
+const COUNTRY_COORDS = {
+  "india": { name: "India", code: "IN", lat: 20.5937, lon: 78.9629 },
+  "in": { name: "India", code: "IN", lat: 20.5937, lon: 78.9629 },
+  "united states": { name: "United States", code: "US", lat: 37.0902, lon: -95.7129 },
+  "usa": { name: "United States", code: "US", lat: 37.0902, lon: -95.7129 },
+  "us": { name: "United States", code: "US", lat: 37.0902, lon: -95.7129 },
+  "united kingdom": { name: "United Kingdom", code: "GB", lat: 55.3781, lon: -3.4360 },
+  "uk": { name: "United Kingdom", code: "GB", lat: 55.3781, lon: -3.4360 },
+  "gb": { name: "United Kingdom", code: "GB", lat: 55.3781, lon: -3.4360 },
+  "france": { name: "France", code: "FR", lat: 46.2276, lon: 2.2137 },
+  "fr": { name: "France", code: "FR", lat: 46.2276, lon: 2.2137 },
+  "germany": { name: "Germany", code: "DE", lat: 51.1657, lon: 10.4515 },
+  "de": { name: "Germany", code: "DE", lat: 51.1657, lon: 10.4515 },
+  "japan": { name: "Japan", code: "JP", lat: 36.2048, lon: 138.2529 },
+  "jp": { name: "Japan", code: "JP", lat: 36.2048, lon: 138.2529 },
+  "canada": { name: "Canada", code: "CA", lat: 56.1304, lon: -106.3468 },
+  "ca": { name: "Canada", code: "CA", lat: 56.1304, lon: -106.3468 },
+  "australia": { name: "Australia", code: "AU", lat: -25.2744, lon: 133.7751 },
+  "au": { name: "Australia", code: "AU", lat: -25.2744, lon: 133.7751 },
+  "brazil": { name: "Brazil", code: "BR", lat: -14.2350, lon: -51.9253 },
+  "br": { name: "Brazil", code: "BR", lat: -14.2350, lon: -51.9253 },
+  "uae": { name: "UAE", code: "AE", lat: 23.4241, lon: 53.8478 },
+  "ae": { name: "UAE", code: "AE", lat: 23.4241, lon: 53.8478 },
+  "qatar": { name: "Qatar", code: "QA", lat: 25.3548, lon: 51.1839 },
+  "qa": { name: "Qatar", code: "QA", lat: 25.3548, lon: 51.1839 },
+  "china": { name: "China", code: "CN", lat: 35.8617, lon: 104.1954 },
+  "cn": { name: "China", code: "CN", lat: 35.8617, lon: 104.1954 },
+  "south korea": { name: "South Korea", code: "KR", lat: 35.9078, lon: 127.7669 },
+  "kr": { name: "South Korea", code: "KR", lat: 35.9078, lon: 127.7669 },
+  "italy": { name: "Italy", code: "IT", lat: 41.8719, lon: 12.5674 },
+  "it": { name: "Italy", code: "IT", lat: 41.8719, lon: 12.5674 },
+  "spain": { name: "Spain", code: "ES", lat: 40.4637, lon: -3.7492 },
+  "es": { name: "Spain", code: "ES", lat: 40.4637, lon: -3.7492 },
+  "russia": { name: "Russia", code: "RU", lat: 61.5240, lon: 105.3188 },
+  "ru": { name: "Russia", code: "RU", lat: 61.5240, lon: 105.3188 },
+  "turkey": { name: "Turkey", code: "TR", lat: 38.9637, lon: 35.2433 },
+  "tr": { name: "Turkey", code: "TR", lat: 38.9637, lon: 35.2433 },
+  "singapore": { name: "Singapore", code: "SG", lat: 1.3521, lon: 103.8198 },
+  "sg": { name: "Singapore", code: "SG", lat: 1.3521, lon: 103.8198 },
+  "south africa": { name: "South Africa", code: "ZA", lat: -30.5595, lon: 22.9375 },
+  "za": { name: "South Africa", code: "ZA", lat: -30.5595, lon: 22.9375 },
+  "af": { name: "Afghanistan", code: "AF", lat: 33.9391, lon: 67.7100 },
+  "al": { name: "Albania", code: "AL", lat: 41.1533, lon: 20.1683 },
+  "dz": { name: "Algeria", code: "DZ", lat: 28.0339, lon: 1.6596 },
+  "ar": { name: "Argentina", code: "AR", lat: -38.4161, lon: -63.6167 },
+  "at": { name: "Austria", code: "AT", lat: 47.5162, lon: 14.5501 },
+  "bd": { name: "Bangladesh", code: "BD", lat: 23.6850, lon: 90.3563 },
+  "be": { name: "Belgium", code: "BE", lat: 50.5039, lon: 4.4699 },
+  "ch": { name: "Switzerland", code: "CH", lat: 46.8182, lon: 8.2275 },
+  "dk": { name: "Denmark", code: "DK", lat: 56.2639, lon: 9.5018 },
+  "eg": { name: "Egypt", code: "EG", lat: 26.8206, lon: 30.8025 },
+  "id": { name: "Indonesia", code: "ID", lat: -0.7893, lon: 113.9213 },
+  "my": { name: "Malaysia", code: "MY", lat: 4.2105, lon: 101.9758 },
+  "mx": { name: "Mexico", code: "MX", lat: 23.6345, lon: -102.5528 },
+  "np": { name: "Nepal", code: "NP", lat: 28.3949, lon: 84.1240 },
+  "nl": { name: "Netherlands", code: "NL", lat: 52.1326, lon: 5.2913 },
+  "nz": { name: "New Zealand", code: "NZ", lat: -40.9006, lon: 174.8860 },
+  "pk": { name: "Pakistan", code: "PK", lat: 30.3753, lon: 69.3451 },
+  "ph": { name: "Philippines", code: "PH", lat: 12.8797, lon: 121.7740 },
+  "pl": { name: "Poland", code: "PL", lat: 51.9194, lon: 19.1451 },
+  "pt": { name: "Portugal", code: "PT", lat: 39.3999, lon: -8.2245 },
+  "sa": { name: "Saudi Arabia", code: "SA", lat: 23.8859, lon: 45.0792 },
+  "se": { name: "Sweden", code: "SE", lat: 60.1282, lon: 18.6435 },
+  "th": { name: "Thailand", code: "TH", lat: 15.8700, lon: 100.9925 },
+  "ua": { name: "Ukraine", code: "UA", lat: 48.3794, lon: 31.1656 },
+  "vn": { name: "Vietnam", code: "VN", lat: 14.0583, lon: 108.2772 }
+};
+
+const CONTINENTS = [
+  [[-168,65],[-140,70],[-95,72],[-65,60],[-55,48],[-75,35],[-81,25],[-97,26],[-105,20],[-117,32],[-125,49],[-150,60],[-168,65]],
+  [[-80,10],[-60,5],[-35,-6],[-40,-22],[-58,-38],[-68,-54],[-75,-48],[-71,-18],[-81,-4],[-80,10]],
+  [[-10,36],[0,43],[-5,48],[10,54],[28,70],[55,68],[50,45],[30,42],[24,38],[15,38],[10,44],[3,43],[-10,36]],
+  [[-17,15],[-5,35],[10,37],[32,31],[43,12],[51,11],[40,-10],[35,-25],[20,-34],[14,-22],[12,-5],[5,4],[-8,5],[-17,15]],
+  [[28,41],[45,42],[65,55],[105,73],[140,70],[170,65],[142,50],[130,35],[120,23],[108,16],[103,2],[98,16],[88,22],[77,8],[68,24],[56,26],[45,13],[35,32],[28,41]],
+  [[114,-22],[130,-12],[142,-11],[153,-28],[148,-38],[136,-35],[115,-34],[114,-22]]
+];
+
+const INDIA_POLY = [
+  [68.1, 23.7], [70.5, 20.8], [72.8, 19.0], [74.8, 13.0], [77.5, 8.1],
+  [80.3, 13.1], [85.8, 19.8], [88.9, 21.8], [92.5, 22.0], [97.0, 28.0],
+  [91.5, 27.8], [88.1, 27.1], [81.0, 30.2], [78.5, 32.5], [74.8, 34.5],
+  [73.5, 32.0], [70.2, 27.5], [68.1, 23.7]
+];
+
+const CAPITALS = [
+  { name: "New Delhi 🇮🇳", lat: 28.61, lon: 77.20, isIndia: true },
+  { name: "Washington D.C.", lat: 38.90, lon: -77.03 },
+  { name: "London", lat: 51.50, lon: -0.12 },
+  { name: "Paris", lat: 48.85, lon: 2.35 },
+  { name: "Berlin", lat: 52.52, lon: 13.40 },
+  { name: "Tokyo", lat: 35.67, lon: 139.65 },
+  { name: "Beijing", lat: 39.90, lon: 116.40 },
+  { name: "Sydney", lat: -33.86, lon: 151.20 },
+  { name: "Brasilia", lat: -15.79, lon: -47.88 },
+  { name: "Doha", lat: 25.28, lon: 51.53 }
+];
+
+let allChannels = [...CHANNELS];
+let filteredChannels = [...allChannels];
+let activeCategory = "ALL";
+let activeCountry = "ALL";
+let searchQuery = "";
+let favorites = new Set(JSON.parse(localStorage.getItem("iptv_favs") || "[]"));
+let currentChannel = null;
+let isDayTheme = false;
+
+let rotLon = -78.0;
+let rotLat = 20.0;
+let zoom = 1.15;
+let isDragging = false;
+let dragMoved = false;
+let lastX = 0, lastY = 0;
+let initialPinchDist = null;
+let initialZoom = 1.15;
+let renderedDots = [];
+
+const canvas = document.getElementById("globeCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth * window.devicePixelRatio;
+  canvas.height = window.innerHeight * window.devicePixelRatio;
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+  drawGlobe();
+}
+window.addEventListener("resize", resizeCanvas);
+
+function updateDashboard() {
+  const uniqueCountries = new Set(allChannels.map(c => c.country));
+  document.getElementById("statCountries").textContent = uniqueCountries.size;
+  document.getElementById("statTotalChannels").textContent = allChannels.length;
+
+  let visibleCount = 0;
+  renderedDots.forEach(d => visibleCount += d.items.length);
+  document.getElementById("statVisibleDots").textContent = visibleCount;
+}
+
+function setStreamStatus(text, color) {
+  const el = document.getElementById("statStreamStatus");
+  el.textContent = text;
+  el.style.color = color;
+}
+
+function populateCountries() {
+  const select = document.getElementById("countrySelect");
+  const currentVal = select.value;
+  const countries = [...new Set(allChannels.map(c => c.country))].sort();
+  select.innerHTML = '<option value="ALL">सभी देश (All Countries)</option>';
+  countries.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c === "India" ? "🇮🇳 India (भारत)" : c;
+    select.appendChild(opt);
+  });
+  if (countries.includes(currentVal)) select.value = currentVal;
+}
+
+function project(lat, lon, radius, cx, cy) {
+  const phi = lat * Math.PI / 180;
+  const lambda = (lon + rotLon) * Math.PI / 180;
+  const phi0 = rotLat * Math.PI / 180;
+
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const cosPhi0 = Math.cos(phi0);
+  const sinPhi0 = Math.sin(phi0);
+  const cosLam = Math.cos(lambda);
+  const sinLam = Math.sin(lambda);
+
+  const z = sinPhi0 * sinPhi + cosPhi0 * cosPhi * cosLam;
+  const x = cx + radius * cosPhi * sinLam;
+  const y = cy - radius * (cosPhi0 * sinPhi - sinPhi0 * cosPhi * cosLam);
+  return { x, y, z, visible: z > 0 };
+}
+
+function getDotColor(ch) {
+  if (ch.code === "IN") return "#ff9933";
+  const palette = {
+    News: "#38bdf8",
+    Sports: "#22c55e",
+    Music: "#e879f9",
+    Movies: "#facc15",
+    General: "#fb7185"
+  };
+  return palette[ch.cat] || "#38bdf8";
+}
+
+function drawPolygon(coords, radius, cx, cy, strokeStyle, fillStyle, lineWidth = 1) {
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i < coords.length; i++) {
+    const p = project(coords[i][1], coords[i][0], radius, cx, cy);
+    if (p.visible) {
+      if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+      else ctx.lineTo(p.x, p.y);
+    } else {
+      started = false;
+    }
+  }
+  if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+  if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke(); }
+}
+
+function drawGlobe() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2 + (document.getElementById("sidePanel").classList.contains("collapsed") ? 0 : 120);
+  const cy = h / 2 + 20;
+  const baseR = Math.min(w, h) * 0.34;
+  const radius = baseR * zoom;
+
+  const grad = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, radius * 0.1, cx, cy, radius);
+  if (isDayTheme) {
+    grad.addColorStop(0, "#7dd3fc");
+    grad.addColorStop(1, "#0284c7");
+  } else {
+    grad.addColorStop(0, "#1e293b");
+    grad.addColorStop(1, "#090f24");
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = isDayTheme ? "rgba(2, 132, 199, 0.4)" : "rgba(56, 189, 248, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.strokeStyle = isDayTheme ? "rgba(255,255,255,0.22)" : "rgba(148,163,184,0.1)";
+  ctx.lineWidth = 0.8;
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const pts = [];
+    for (let lon = -180; lon <= 180; lon += 10) pts.push([lon, lat]);
+    drawPolygon(pts, radius, cx, cy, ctx.strokeStyle, null, 0.8);
+  }
+  for (let lon = -180; lon < 180; lon += 30) {
+    const pts = [];
+    for (let lat = -90; lat <= 90; lat += 10) pts.push([lon, lat]);
+    drawPolygon(pts, radius, cx, cy, ctx.strokeStyle, null, 0.8);
+  }
+
+  const landFill = isDayTheme ? "rgba(226, 232, 240, 0.88)" : "rgba(30, 41, 59, 0.85)";
+  const landStroke = isDayTheme ? "rgba(71, 85, 105, 0.5)" : "rgba(148, 163, 184, 0.35)";
+  CONTINENTS.forEach(poly => drawPolygon(poly, radius, cx, cy, landStroke, landFill, 1));
+  drawPolygon(INDIA_POLY, radius, cx, cy, "#ff9933", "rgba(255, 153, 51, 0.25)", 2);
+
+  ctx.font = "11px system-ui, sans-serif";
+  CAPITALS.forEach(cap => {
+    const p = project(cap.lat, cap.lon, radius, cx, cy);
+    if (p.visible && (zoom >= 1.0 || cap.isIndia)) {
+      ctx.fillStyle = cap.isIndia ? "#ff9933" : (isDayTheme ? "#0f172a" : "#cbd5e1");
+      ctx.fillText(cap.name, p.x + 6, p.y - 4);
+    }
+  });
+
+  renderedDots = [];
+  const clusterDist = zoom < 1.3 ? 18 : (zoom < 2.0 ? 8 : 0);
+
+  filteredChannels.forEach(ch => {
+    const p = project(ch.lat, ch.lon, radius, cx, cy);
+    if (!p.visible) return;
+
+    if (clusterDist > 0) {
+      const existing = renderedDots.find(d => Math.hypot(d.x - p.x, d.y - p.y) < clusterDist);
+      if (existing) {
+        existing.items.push(ch);
+        return;
+      }
+    }
+    renderedDots.push({ x: p.x, y: p.y, items: [ch] });
+  });
+
+  renderedDots.forEach(dot => {
+    const isCluster = dot.items.length > 1;
+    const primary = dot.items[0];
+    const isPlaying = currentChannel && dot.items.some(i => i.id === currentChannel.id);
+    const color = getDotColor(primary);
+    const r = isCluster ? Math.min(13, 6 + Math.log2(dot.items.length) * 2.5) : (isPlaying ? 7 : 4.8);
+
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, r + 4, 0, Math.PI * 2);
+    ctx.fillStyle = isPlaying ? "rgba(34, 197, 94, 0.35)" : "rgba(56, 189, 248, 0.22)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isPlaying ? "#22c55e" : color;
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = isPlaying ? 2 : 1;
+    ctx.stroke();
+
+    if (isCluster) {
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(dot.items.length, dot.x, dot.y);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+  });
+
+  updateDashboard();
+}
+
+function applyFilters() {
+  filteredChannels = allChannels.filter(ch => {
+    if (activeCategory === "INDIA" && ch.code !== "IN") return false;
+    if (activeCategory === "FAV" && !favorites.has(ch.id)) return false;
+    if (!["ALL", "INDIA", "FAV"].includes(activeCategory) && ch.cat !== activeCategory) return false;
+    if (activeCountry !== "ALL" && ch.country !== activeCountry) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!ch.name.toLowerCase().includes(q) && !ch.country.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  renderChannelList();
+  drawGlobe();
+}
+
+function renderChannelList() {
+  const list = document.getElementById("channelList");
+  document.getElementById("channelCount").textContent = `चैनल लिस्ट (${filteredChannels.length})`;
+  list.innerHTML = "";
+
+  filteredChannels.forEach(ch => {
+    const div = document.createElement("div");
+    div.className = "channel-item" + (currentChannel && currentChannel.id === ch.id ? " playing" : "");
+    const isFav = favorites.has(ch.id);
+    div.innerHTML = `
+      <div>
+        <div style="font-weight:600;">${ch.name}</div>
+        <div class="ch-meta">${ch.country} • ${ch.cat}</div>
+      </div>
+      <button class="fav-btn" title="पसंदीदा">${isFav ? "⭐" : "☆"}</button>
+    `;
+    div.addEventListener("click", (e) => {
+      if (e.target.classList.contains("fav-btn")) {
+        if (favorites.has(ch.id)) favorites.delete(ch.id);
+        else favorites.add(ch.id);
+        localStorage.setItem("iptv_favs", JSON.stringify([...favorites]));
+        renderChannelList();
+        return;
+      }
+      focusChannel(ch);
+      playChannel(ch);
+    });
+    list.appendChild(div);
+  });
+}
+
+function focusChannel(ch) {
+  rotLon = -ch.lon;
+  rotLat = ch.lat;
+  drawGlobe();
+}
+
+function playChannel(ch) {
+  currentChannel = ch;
+  const pip = document.getElementById("pipPlayer");
+  const video = document.getElementById("videoEl");
+  const statusDot = document.getElementById("statusDot");
+
+  pip.classList.add("visible");
+  document.getElementById("playerTitle").textContent = ch.name;
+  document.getElementById("playerCountry").textContent = `${ch.country} (${ch.cat})`;
+  document.getElementById("tunedModeLabel").textContent = "ON AIR • LIVE";
+  document.getElementById("tunedStationName").textContent = `${ch.name} (${ch.country})`;
+  statusDot.style.background = "#facc15";
+  setStreamStatus("कनेक्ट हो रहा है...", "#facc15");
+
+  if (window.hlsInstance) {
+    window.hlsInstance.destroy();
+    window.hlsInstance = null;
+  }
+
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = ch.url;
+    video.play()
+      .then(() => {
+        statusDot.style.background = "#22c55e";
+        setStreamStatus("● LIVE चालू है", "#22c55e");
+      })
+      .catch(() => {
+        statusDot.style.background = "#ef4444";
+        setStreamStatus("✖ ऑफ़लाइन / त्रुटि", "#ef4444");
+      });
+  } else {
+    const startHls = () => {
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls();
+        hls.loadSource(ch.url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          statusDot.style.background = "#22c55e";
+          setStreamStatus("● LIVE चालू है", "#22c55e");
+          video.play().catch(() => {});
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            statusDot.style.background = "#ef4444";
+            setStreamStatus("✖ स्ट्रीम विफल", "#ef4444");
+          }
+        });
+        window.hlsInstance = hls;
+      } else {
+        video.src = ch.url;
+        video.play()
+          .then(() => setStreamStatus("● LIVE चालू है", "#22c55e"))
+          .catch(() => {
+            statusDot.style.background = "#ef4444";
+            setStreamStatus("✖ समर्थित नहीं", "#ef4444");
+          });
+      }
+    };
+    if (window.Hls) startHls();
+    else {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
+      s.onload = startHls;
+      s.onerror = () => { video.src = ch.url; };
+      document.head.appendChild(s);
+    }
+  }
+
+  renderChannelList();
+  drawGlobe();
+}
+
+function angularDistance(lat1, lon1, lat2, lon2) {
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getCenterCoords() {
+  const centerLon = (((-rotLon + 180) % 360) + 360) % 360 - 180;
+  const centerLat = Math.max(-85, Math.min(85, -rotLat));
+  return { lat: centerLat, lon: centerLon };
+}
+
+function tuneNearestChannel() {
+  const pool = filteredChannels.length > 0 ? filteredChannels : allChannels;
+  if (!pool.length) return;
+  const c = getCenterCoords();
+  let best = pool[0];
+  let bestDist = Infinity;
+  for (const ch of pool) {
+    const d = angularDistance(c.lat, c.lon, ch.lat, ch.lon);
+    if (d < bestDist) {
+      bestDist = d;
+      best = ch;
+    }
+  }
+  playChannel(best);
+}
+
+function tuneRandomChannel() {
+  const pool = filteredChannels.length > 0 ? filteredChannels : allChannels;
+  if (!pool.length) return;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  focusChannel(pick);
+  playChannel(pick);
+}
+
+document.getElementById("randomStationBtn").addEventListener("click", tuneRandomChannel);
+document.getElementById("nearestStationBtn").addEventListener("click", tuneNearestChannel);
+
+function parseM3UContent(text) {
+  const lines = text.split(/\r?\n/);
+  const parsed = [];
+  let currentMeta = null;
+
+  lines.forEach((line, idx) => {
+    line = line.trim();
+    if (line.startsWith("#EXTINF:")) {
+      const nameMatch = line.split(",").pop().trim();
+      const groupMatch = line.match(/group-title="([^"]*)"/i);
+      const countryMatch = line.match(/tvg-country="([^"]*)"/i);
+      const idMatch = line.match(/tvg-id="[^"]*\.([a-z]{2})"/i);
+      const rawCat = groupMatch ? groupMatch[1].split(";")[0].trim() : "General";
+      const cat = ["News", "Sports", "Music", "Movies"].includes(rawCat) ? rawCat : "General";
+
+      const candidateKeys = [
+        countryMatch ? countryMatch[1] : "",
+        idMatch ? idMatch[1] : "",
+        rawCat
+      ].map(s => s.toLowerCase().trim()).filter(Boolean);
+
+      let countryObj = { name: "Global / Unlisted", code: "GL", lat: (Math.random() * 100) - 50, lon: (Math.random() * 320) - 160 };
+      for (const k of candidateKeys) {
+        if (COUNTRY_COORDS[k]) {
+          const base = COUNTRY_COORDS[k];
+          countryObj = {
+            name: base.name,
+            code: base.code,
+            lat: base.lat + (Math.random() - 0.5) * 5,
+            lon: base.lon + (Math.random() - 0.5) * 5
+          };
+          break;
+        }
+      }
+
+      currentMeta = {
+        id: "custom-" + Date.now() + "-" + idx,
+        name: nameMatch || ("Channel " + (parsed.length + 1)),
+        country: countryObj.name,
+        code: countryObj.code,
+        cat: cat,
+        lat: countryObj.lat,
+        lon: countryObj.lon
+      };
+    } else if (line && !line.startsWith("#")) {
+      if (currentMeta) {
+        currentMeta.url = line;
+        parsed.push(currentMeta);
+        currentMeta = null;
+      } else if (line.startsWith("http://") || line.startsWith("https://")) {
+        parsed.push({
+          id: "stream-" + Date.now() + "-" + idx,
+          name: "Live Stream " + (parsed.length + 1),
+          country: "Custom Stream",
+          code: "CU",
+          cat: "General",
+          lat: 20.5937 + (Math.random() - 0.5) * 20,
+          lon: 78.9629 + (Math.random() - 0.5) * 40,
+          url: line
+        });
+      }
+    }
+  });
+
+  return parsed;
+}
+
+async function loadM3UFromUrl() {
+  const input = document.getElementById("m3uUrlInput");
+  const statusEl = document.getElementById("m3uUrlStatus");
+  const url = input.value.trim();
+
+  if (!url) {
+    statusEl.textContent = "⚠️ कृपया पहले एक वैध URL पेस्ट करें";
+    statusEl.style.color = "#facc15";
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(url)) {
+    statusEl.textContent = "⚠️ लिंक http:// या https:// से शुरू होना चाहिए";
+    statusEl.style.color = "#ef4444";
+    return;
+  }
+
+  if (/\.(m3u8|mp4|ts)(\?.*)?$/i.test(url)) {
+    const customStream = {
+      id: "direct-" + Date.now(),
+      name: "Direct Live Stream",
+      country: "Custom Stream",
+      code: "CU",
+      cat: "General",
+      lat: 28.6139,
+      lon: 77.2090,
+      url: url
+    };
+    allChannels.unshift(customStream);
+    populateCountries();
+    applyFilters();
+    document.getElementById("resetDefaultBtn").style.display = "inline-block";
+    statusEl.textContent = "✅ डायरेक्ट स्ट्रीम लोड हो गई!";
+    statusEl.style.color = "#22c55e";
+    playChannel(customStream);
+    return;
+  }
+
+  statusEl.textContent = "⏳ प्लेलिस्ट डाउनलोड हो रही है...";
+  statusEl.style.color = "#38bdf8";
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const text = await response.text();
+    const parsed = parseM3UContent(text);
+
+    if (parsed.length > 0) {
+      allChannels = parsed;
+      activeCategory = "ALL";
+      activeCountry = "ALL";
+      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+      document.querySelector('.cat-btn[data-cat="ALL"]').classList.add("active");
+      populateCountries();
+      applyFilters();
+      document.getElementById("resetDefaultBtn").style.display = "inline-block";
+      statusEl.textContent = `✅ ${parsed.length} चैनल सफलतापूर्वक लोड हुए!`;
+      statusEl.style.color = "#22c55e";
+    } else {
+      statusEl.textContent = "⚠️ इस लिंक में कोई मान्य चैनल नहीं मिला";
+      statusEl.style.color = "#facc15";
+    }
+  } catch (err) {
+    const fallbackStream = {
+      id: "fallback-" + Date.now(),
+      name: "Live URL Stream",
+      country: "Custom Stream",
+      code: "CU",
+      cat: "General",
+      lat: 28.6139,
+      lon: 77.2090,
+      url: url
+    };
+    allChannels.unshift(fallbackStream);
+    populateCountries();
+    applyFilters();
+    document.getElementById("resetDefaultBtn").style.display = "inline-block";
+    statusEl.textContent = "▶️ सीधे प्लेयर में चलाने का प्रयास किया जा रहा है...";
+    statusEl.style.color = "#38bdf8";
+    playChannel(fallbackStream);
+  }
+}
+
+document.getElementById("loadUrlBtn").addEventListener("click", loadM3UFromUrl);
+document.getElementById("m3uUrlInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") loadM3UFromUrl();
+});
+
+document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+  allChannels = [...CHANNELS];
+  activeCategory = "ALL";
+  activeCountry = "ALL";
+  document.getElementById("m3uUrlInput").value = "";
+  document.getElementById("m3uUrlStatus").textContent = "डिफ़ॉल्ट ग्लोबल चैनल वापस लोड किए गए";
+  document.getElementById("m3uUrlStatus").style.color = "var(--text-muted)";
+  document.getElementById("resetDefaultBtn").style.display = "none";
+  populateCountries();
+  applyFilters();
+});
+
+function getDotAt(x, y) {
+  for (let i = renderedDots.length - 1; i >= 0; i--) {
+    const d = renderedDots[i];
+    if (Math.hypot(d.x - x, d.y - y) <= 14) return d;
+  }
+  return null;
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  isDragging = true;
+  dragMoved = false;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+window.addEventListener("mousemove", (e) => {
+  const tooltip = document.getElementById("tooltip");
+  if (isDragging) {
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    if (Math.hypot(dx, dy) > 3) dragMoved = true;
+    rotLon += dx * (0.45 / zoom);
+    rotLat = Math.max(-85, Math.min(85, rotLat + dy * (0.45 / zoom)));
+    lastX = e.clientX;
+    lastY = e.clientY;
+    tooltip.style.display = "none";
+    drawGlobe();
+    return;
+  }
+
+  const dot = getDotAt(e.clientX, e.clientY);
+  if (dot) {
+    canvas.style.cursor = "pointer";
+    tooltip.style.display = "block";
+    tooltip.style.left = (e.clientX + 12) + "px";
+    tooltip.style.top = (e.clientY + 12) + "px";
+    tooltip.textContent = dot.items.length > 1
+      ? `${dot.items[0].country}: ${dot.items.length} चैनल (क्लिक कर ज़ूम करें)`
+      : `▶ ${dot.items[0].name} (${dot.items[0].country})`;
+  } else {
+    canvas.style.cursor = "grab";
+    tooltip.style.display = "none";
+  }
+});
+
+window.addEventListener("mouseup", (e) => {
+  if (isDragging && !dragMoved) {
+    const dot = getDotAt(e.clientX, e.clientY);
+    if (dot) {
+      if (dot.items.length > 1 && zoom < 2.2) {
+        rotLon = -dot.items[0].lon;
+        rotLat = dot.items[0].lat;
+        zoom = Math.min(3.5, zoom + 0.85);
+        drawGlobe();
+      } else {
+        playChannel(dot.items[0]);
+      }
+    }
+  }
+  isDragging = false;
+});
+
+canvas.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 1) {
+    isDragging = true;
+    dragMoved = false;
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+  } else if (e.touches.length === 2) {
+    isDragging = false;
+    initialPinchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    initialZoom = zoom;
+  }
+}, { passive: false });
+
+canvas.addEventListener("touchmove", (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1 && isDragging) {
+    const dx = e.touches[0].clientX - lastX;
+    const dy = e.touches[0].clientY - lastY;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    rotLon += dx * (0.5 / zoom);
+    rotLat = Math.max(-85, Math.min(85, rotLat + dy * (0.5 / zoom)));
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+    drawGlobe();
+  } else if (e.touches.length === 2 && initialPinchDist) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    zoom = Math.max(0.7, Math.min(4.0, initialZoom * (dist / initialPinchDist)));
+    drawGlobe();
+  }
+}, { passive: false });
+
+canvas.addEventListener("touchend", (e) => {
+  if (isDragging && !dragMoved && e.changedTouches.length === 1) {
+    const t = e.changedTouches[0];
+    const dot = getDotAt(t.clientX, t.clientY);
+    if (dot) {
+      if (dot.items.length > 1 && zoom < 2.2) {
+        rotLon = -dot.items[0].lon;
+        rotLat = dot.items[0].lat;
+        zoom = Math.min(3.5, zoom + 0.85);
+        drawGlobe();
+      } else {
+        playChannel(dot.items[0]);
+      }
+    }
+  }
+  isDragging = false;
+  initialPinchDist = null;
+});
+
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  zoom = Math.max(0.7, Math.min(4.0, zoom + (e.deltaY < 0 ? 0.15 : -0.15)));
+  drawGlobe();
+}, { passive: false });
+
+document.querySelectorAll(".cat-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeCategory = btn.dataset.cat;
+    if (activeCategory === "INDIA") {
+      rotLon = -78.0;
+      rotLat = 21.0;
+      zoom = 1.65;
+    }
+    applyFilters();
+  });
+});
+
+document.getElementById("countrySelect").addEventListener("change", (e) => {
+  activeCountry = e.target.value;
+  if (activeCountry !== "ALL") {
+    const match = allChannels.find(c => c.country === activeCountry);
+    if (match) {
+      rotLon = -match.lon;
+      rotLat = match.lat;
+      zoom = 1.5;
+    }
+  }
+  applyFilters();
+});
+
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  searchQuery = e.target.value.trim();
+  applyFilters();
+});
+
+document.getElementById("themeToggle").addEventListener("click", () => {
+  isDayTheme = !isDayTheme;
+  document.body.classList.toggle("day-theme", isDayTheme);
+  drawGlobe();
+});
+
+document.getElementById("resetIndiaBtn").addEventListener("click", () => {
+  rotLon = -78.0;
+  rotLat = 20.0;
+  zoom = 1.45;
+  drawGlobe();
+});
+
+document.getElementById("zoomInBtn").addEventListener("click", () => {
+  zoom = Math.min(4.0, zoom + 0.25);
+  drawGlobe();
+});
+
+document.getElementById("zoomOutBtn").addEventListener("click", () => {
+  zoom = Math.max(0.7, zoom - 0.25);
+  drawGlobe();
+});
+
+document.getElementById("togglePanelBtn").addEventListener("click", () => {
+  document.getElementById("sidePanel").classList.add("collapsed");
+  document.getElementById("showPanelBtn").style.display = "inline-block";
+  drawGlobe();
+});
+
+document.getElementById("showPanelBtn").addEventListener("click", () => {
+  document.getElementById("sidePanel").classList.remove("collapsed");
+  document.getElementById("showPanelBtn").style.display = "none";
+  drawGlobe();
+});
+
+document.getElementById("closePlayerBtn").addEventListener("click", () => {
+  const video = document.getElementById("videoEl");
+  video.pause();
+  video.src = "";
+  document.getElementById("pipPlayer").classList.remove("visible");
+  currentChannel = null;
+  document.getElementById("tunedModeLabel").textContent = "LIVE TUNER";
+  document.getElementById("tunedStationName").textContent = "ग्लोब घुमाएं या रैंडम स्टेशन चुनें";
+  setStreamStatus("स्टैंडबाय", "#94a3b8");
+  renderChannelList();
+  drawGlobe();
+});
+
+document.getElementById("nativePipBtn").addEventListener("click", async () => {
+  const video = document.getElementById("videoEl");
+  if (document.pictureInPictureElement) await document.exitPictureInPicture();
+  else if (video.requestPictureInPicture) await video.requestPictureInPicture();
+});
+
+document.getElementById("copyUrlBtn").addEventListener("click", () => {
+  if (currentChannel) {
+    navigator.clipboard.writeText(currentChannel.url);
+    alert("M3U8 लिंक कॉपी हो गया: " + currentChannel.url);
+  }
+});
+
+document.getElementById("m3uUpload").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const parsed = parseM3UContent(ev.target.result);
+    if (parsed.length > 0) {
+      allChannels = parsed;
+      populateCountries();
+      applyFilters();
+      document.getElementById("resetDefaultBtn").style.display = "inline-block";
+      document.getElementById("m3uUrlStatus").textContent = `✅ फ़ाइल से ${parsed.length} चैनल लोड हुए!`;
+      document.getElementById("m3uUrlStatus").style.color = "#22c55e";
+    }
+  };
+  reader.readAsText(file);
+});
+
+async function syncIptvOrgPlaylist(silentFallback = true) {
+  const statusEl = document.getElementById("m3uUrlStatus");
+  const input = document.getElementById("m3uUrlInput");
+  if (input && !input.value.trim()) input.value = IPTVRG_MAIN_URL;
+  statusEl.textContent = "⏳ iptv-org प्लेलिस्ट लोड हो रही है...";
+  statusEl.style.color = "#38bdf8";
+
+  try {
+    const res = await fetch(IPTVRG_MAIN_URL);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    const parsed = parseM3UContent(text);
+    if (parsed.length > 0) {
+      allChannels = parsed;
+      populateCountries();
+      applyFilters();
+      document.getElementById("resetDefaultBtn").style.display = "inline-block";
+      const countryCount = new Set(allChannels.map(c => c.country)).size;
+      statusEl.textContent = `✅ iptv-org से ${allChannels.length} चैनल (${countryCount} देश) लोड हुए`;
+      statusEl.style.color = "#22c55e";
+      return;
+    }
+    throw new Error("Empty playlist");
+  } catch (e) {
+    if (silentFallback) {
+      statusEl.textContent = "ℹ️ डिफ़ॉल्ट चैनल सक्रिय (iptv-org लोड करने के लिए लोड करें दबाएं)";
+      statusEl.style.color = "var(--text-muted)";
+    } else {
+      statusEl.textContent = "⚠️ प्लेलिस्ट लोड नहीं हो सकी (CORS या नेटवर्क जांचें)";
+      statusEl.style.color = "#facc15";
+    }
+  }
+}
+
+document.getElementById("syncIptvOrgBtn").addEventListener("click", () => {
+  document.getElementById("m3uUrlInput").value = IPTVRG_MAIN_URL;
+  syncIptvOrgPlaylist(false);
+});
+
+populateCountries();
+applyFilters();
+resizeCanvas();
+syncIptvOrgPlaylist(true);
+</script>
+</body>
+</html>
